@@ -1,0 +1,30 @@
+name: Doubling lift test
+on:
+  workflow_dispatch:
+jobs:
+  lift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: "s29_p2", set: "s29", n: 16, maxper: 2 }
+          - { cell: "s29_p4", set: "s29", n: 16, maxper: 4 }
+          - { cell: "s74_p2", set: "s74", n: 40, maxper: 2 }
+          - { cell: "s74_p4", set: "s74", n: 40, maxper: 4 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lift
+        run: |
+          pip install -q ortools
+          mkdir -p out
+          python3 scripts/lift.py sets/${{ matrix.set }}.json ${{ matrix.n }} ${{ matrix.maxper }} 1800 > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          mv lift_out_${{ matrix.n }}_${{ matrix.maxper }}.json out/${{ matrix.cell }}.json 2>/dev/null || true
+          cat out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lift-${{ matrix.cell }}
+          path: out/
