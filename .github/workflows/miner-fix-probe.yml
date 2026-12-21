@@ -1,0 +1,34 @@
+name: Miner-fix calibration probe
+on:
+  workflow_dispatch:
+jobs:
+  polish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: "1c_zf_s9000", n: 40 }
+          - { cell: "1c_zf_s9001", n: 40 }
+          - { cell: "1d_zf_s9000", n: 60 }
+          - { cell: "1d_zf_s9001", n: 60 }
+          - { cell: "1e_c8_s9000", n: 60 }
+          - { cell: "1e_c8_s9001", n: 60 }
+          - { cell: "1a_zf_s9000", n: 122 }
+          - { cell: "1b_c8_s9000", n: 122 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Polish
+        run: |
+          pip install -q ortools
+          mkdir -p out
+          python3 scripts/polish_rk.py sets/${{ matrix.cell }}.json ${{ matrix.n }} 5 12 1200 2 > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          mv polish_out.json out/${{ matrix.cell }}_polished.json 2>/dev/null || true
+          cat out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minerfix-${{ matrix.cell }}
+          path: out/
