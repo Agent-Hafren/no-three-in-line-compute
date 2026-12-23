@@ -1,0 +1,30 @@
+name: Remove-k polish on 687 incumbent
+on:
+  workflow_dispatch:
+jobs:
+  polish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: "b3k20", block: 3, k: 20 }
+          - { cell: "b5k40", block: 5, k: 40 }
+          - { cell: "b8k80", block: 8, k: 80 }
+          - { cell: "b5k120", block: 5, k: 120 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Polish
+        run: |
+          pip install -q ortools
+          mkdir -p out
+          python3 scripts/polish_rk.py sets/n400_ref687.json 400 ${{ matrix.block }} ${{ matrix.k }} 10000 2 > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          mv polish_out.json out/${{ matrix.cell }}_polished.json 2>/dev/null || true
+          cat out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rk687-${{ matrix.cell }}
+          path: out/
