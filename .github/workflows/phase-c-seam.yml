@@ -1,0 +1,25 @@
+name: Phase C seam-trade slices
+on:
+  workflow_dispatch:
+jobs:
+  seam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        band: ["E0", "E4", "C80-0"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Seam-trade slices
+        run: |
+          pip install -q ortools numpy
+          mkdir -p out
+          python3 scripts/phase_c_seam.py ${{ matrix.band }} sets/n400_ref687.json out/phasec-${{ matrix.band }}.json 1500 > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          cat out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phasec-${{ matrix.band }}
+          path: out/
