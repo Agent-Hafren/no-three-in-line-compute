@@ -1,0 +1,55 @@
+name: Chunk-delete re-solve on 687
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "smoke (60s caps, preflight) or full"
+        required: true
+        default: "full"
+        type: choice
+        options: ["smoke", "full"]
+jobs:
+  chunk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: qNW180r8,    x0: 0,   y0: 0,   x1: 179, y1: 179, ring: 8, cap: 7200 }
+          - { cell: qSE180r8,    x0: 220, y0: 220, x1: 399, y1: 399, ring: 8, cap: 7200 }
+          - { cell: qNE180r8,    x0: 220, y0: 0,   x1: 399, y1: 179, ring: 8, cap: 7200 }
+          - { cell: qSW180r8,    x0: 0,   y0: 220, x1: 179, y1: 399, ring: 8, cap: 7200 }
+          - { cell: center200r8, x0: 100, y0: 100, x1: 299, y1: 299, ring: 8, cap: 3600 }
+          - { cell: center240r0, x0: 80,  y0: 80,  x1: 319, y1: 319, ring: 0, cap: 7200 }
+          - { cell: midEW160r0,  x0: 0,   y0: 120, x1: 399, y1: 279, ring: 0, cap: 9000 }
+          - { cell: midNS160r0,  x0: 120, y0: 0,   x1: 279, y1: 399, ring: 0, cap: 9000 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chunk-delete solve
+        run: |
+          pip install -q ortools numpy
+          mkdir -p out
+          CAP=${{ matrix.cap }}
+          if [ "${{ inputs.mode }}" = "smoke" ]; then CAP=60; fi
+          python3 scripts/chunk_delete.py ${{ matrix.cell }} sets/n400_ref687.json out/chunk-${{ matrix.cell }}.json $CAP ${{ matrix.x0 }} ${{ matrix.y0 }} ${{ matrix.x1 }} ${{ matrix.y1 }} ${{ matrix.ring }} > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          tail -n 30 out/log.txt
+      - name: Polish merged set (two remove-k rounds)
+        if: always()
+        run: |
+          PCAP=900; PROUNDS=2
+          if [ "${{ inputs.mode }}" = "smoke" ]; then PCAP=30; PROUNDS=1; fi
+          if [ -f out/${{ matrix.cell }}-merged.json ]; then
+            python3 scripts/polish_rk.py out/${{ matrix.cell }}-merged.json 400 5 40 $PCAP $PROUNDS > out/polish-log.txt 2>&1; echo exit=$? >> out/polish-log.txt
+            mv polish_out.json out/polish-${{ matrix.cell }}.json 2>/dev/null || true
+            tail -n 20 out/polish-log.txt
+          else
+            echo "no merged set to polish" > out/polish-log.txt
+            cat out/polish-log.txt
+          fi
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.cell }}-${{ inputs.mode }}
+          path: out/
