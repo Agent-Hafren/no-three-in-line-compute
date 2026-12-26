@@ -1,4 +1,4 @@
-name: Iterated chunk-delete LNS on 687
+name: Iterated chunk-delete LNS, footprint-guarded, upside arms
 on:
   workflow_dispatch:
     inputs:
@@ -16,14 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { job: iter-small-a,  seed: 2026122601, profile: small }
-          - { job: iter-small-b,  seed: 2026122602, profile: small }
-          - { job: iter-med-a,    seed: 2026122603, profile: medium }
-          - { job: iter-med-b,    seed: 2026122604, profile: medium }
-          - { job: iter-med-c,    seed: 2026122605, profile: medium }
-          - { job: iter-large-a,  seed: 2026122606, profile: large }
-          - { job: iter-large-b,  seed: 2026122607, profile: large }
-          - { job: iter-mixed-a,  seed: 2026122608, profile: mixed }
+          - { job: iter400-small, seed: 2026122601, profile: small,  n: 400, seedfile: sets/n400_ref687.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: iter400-med-a, seed: 2026122603, profile: medium, n: 400, seedfile: sets/n400_ref687.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: iter400-med-b, seed: 2026122604, profile: medium, n: 400, seedfile: sets/n400_ref687.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: iter400-large, seed: 2026122606, profile: large,  n: 400, seedfile: sets/n400_ref687.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: iter200-small, seed: 2026122611, profile: small,  n: 200, seedfile: sets/n200_ref349.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: iter200-med,   seed: 2026122612, profile: medium, n: 200, seedfile: sets/n200_ref349.json, greedy_k: 0,   greedy_noise: "0" }
+          - { job: greedy200-a,   seed: 2026122613, profile: small,  n: 200, seedfile: greedy,                 greedy_k: 256, greedy_noise: "0" }
+          - { job: greedy200-b,   seed: 2026122614, profile: medium, n: 200, seedfile: greedy,                 greedy_k: 256, greedy_noise: "0.15" }
     steps:
       - uses: actions/checkout@v4
       - name: Iterated chunk-delete walk
@@ -32,7 +32,13 @@ jobs:
           mkdir -p out
           BUDGET=10800; ROUNDS=10000
           if [ "${{ inputs.mode }}" = "smoke" ]; then BUDGET=700; ROUNDS=2; fi
-          python3 scripts/iterated_chunk.py ${{ matrix.job }} sets/n400_ref687.json out $BUDGET $ROUNDS ${{ matrix.seed }} ${{ matrix.profile }} > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          SEEDFILE=${{ matrix.seedfile }}
+          if [ "$SEEDFILE" = "greedy" ]; then
+            python3 scripts/greedy_fp.py ${{ matrix.n }} out/greedy-seed.json ${{ matrix.seed }} ${{ matrix.greedy_k }} ${{ matrix.greedy_noise }} > out/greedy-log.txt 2>&1; echo exit=$? >> out/greedy-log.txt
+            cat out/greedy-log.txt
+            SEEDFILE=out/greedy-seed.json
+          fi
+          python3 scripts/iterated_chunk.py ${{ matrix.job }} $SEEDFILE out $BUDGET $ROUNDS ${{ matrix.seed }} ${{ matrix.profile }} > out/log.txt 2>&1; echo exit=$? >> out/log.txt
           tail -n 30 out/log.txt
       - name: Polish best set (two remove-k rounds)
         if: always()
@@ -40,7 +46,7 @@ jobs:
           PCAP=900; PROUNDS=2
           if [ "${{ inputs.mode }}" = "smoke" ]; then PCAP=30; PROUNDS=1; fi
           if [ -f out/${{ matrix.job }}-best.json ]; then
-            python3 scripts/polish_rk.py out/${{ matrix.job }}-best.json 400 5 40 $PCAP $PROUNDS > out/polish-log.txt 2>&1; echo exit=$? >> out/polish-log.txt
+            python3 scripts/polish_rk.py out/${{ matrix.job }}-best.json ${{ matrix.n }} 5 40 $PCAP $PROUNDS > out/polish-log.txt 2>&1; echo exit=$? >> out/polish-log.txt
             mv polish_out.json out/polish-${{ matrix.job }}.json 2>/dev/null || true
             tail -n 20 out/polish-log.txt
           else
