@@ -1,0 +1,41 @@
+name: Rot4 intermediate exact search
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "smoke, failtest, or full"
+        required: true
+        default: "full"
+        type: choice
+        options: ["smoke", "failtest", "full"]
+jobs:
+  rot4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: rot4-n80,  n: 80,  cap: 5400 }
+          - { job: rot4-n100, n: 100, cap: 7200 }
+          - { job: rot4-n120, n: 120, cap: 7200 }
+          - { job: rot4-n140, n: 140, cap: 7200 }
+          - { job: rot4-n150, n: 150, cap: 7200 }
+          - { job: rot4-n160, n: 160, cap: 7200 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rot4 all-lines CP-SAT
+        run: |
+          pip install -q ortools
+          mkdir -p out
+          N=${{ matrix.n }}; CAP=${{ matrix.cap }}
+          if [ "${{ inputs.mode }}" = "smoke" ] || [ "${{ inputs.mode }}" = "failtest" ]; then N=40; CAP=90; fi
+          python3 scripts/rot4_alllines.py --n $N --cap $CAP --workers 4 --out out/${{ matrix.job }}.json > out/log.txt 2>&1; echo exit=$? >> out/log.txt
+          tail -n 40 out/log.txt
+          if [ "${{ inputs.mode }}" = "failtest" ]; then echo "forced failure" >> out/log.txt; exit 1; fi
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.job }}-${{ inputs.mode }}
+          path: out/
