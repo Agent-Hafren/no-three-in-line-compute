@@ -1,0 +1,43 @@
+name: dense-v10
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: smoke or full
+        required: true
+        default: full
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arm: greedy_tabu, n: 122, k: 216, budget: 60, seed: "0.314159265"}
+          - {arm: greedy_tabu, n: 122, k: 216, budget: 60, seed: "0.271828182"}
+          - {arm: cold_sa, n: 122, k: 216, budget: 60, seed: "0.314159265"}
+          - {arm: cold_sa, n: 122, k: 216, budget: 60, seed: "0.271828182"}
+          - {arm: greedy_tabu, n: 200, k: 349, budget: 90, seed: "0.314159265"}
+          - {arm: greedy_tabu, n: 200, k: 349, budget: 90, seed: "0.271828182"}
+          - {arm: cold_sa, n: 200, k: 349, budget: 90, seed: "0.314159265"}
+          - {arm: cold_sa, n: 200, k: 349, budget: 90, seed: "0.271828182"}
+          - {arm: greedy_tabu, n: 200, k: 361, budget: 180, seed: "0.314159265"}
+          - {arm: greedy_tabu, n: 200, k: 361, budget: 180, seed: "0.271828182"}
+          - {arm: cold_sa, n: 200, k: 361, budget: 180, seed: "0.314159265"}
+          - {arm: cold_sa, n: 200, k: 361, budget: 180, seed: "0.271828182"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numba numpy
+      - name: run solver
+        run: |
+          if [ "${{ inputs.mode }}" = "smoke" ]; then B=3; else B=${{ matrix.budget }}; fi
+          python dense-start-v10/run.py --arm ${{ matrix.arm }} --n ${{ matrix.n }} --k ${{ matrix.k }} --budget $B --seed ${{ matrix.seed }} --out result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-${{ matrix.arm }}-${{ matrix.k }}-${{ matrix.seed }}
+          path: result.json
